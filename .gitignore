@@ -1,0 +1,10 @@
+Debug/ 
+*.clog2
+*.slog2
+*.out
+*.txt
+*.vcxproj
+*.vcxproj.filters
+*.vcxproj.user
+*.sbatch
+.vc/
