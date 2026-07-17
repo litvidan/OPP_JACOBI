@@ -32,11 +32,11 @@ int main(int argc, char** argv)
 
 	clock_t start, end;
 
-	int N = atoll(argv[1]),//Сетка формируется разбиением каждого измерения на равное количество частей
+	int N = atoll(argv[1]),//РЎРµС‚РєР° С„РѕСЂРјРёСЂСѓРµС‚СЃСЏ СЂР°Р·Р±РёРµРЅРёРµРј РєР°Р¶РґРѕРіРѕ РёР·РјРµСЂРµРЅРёСЏ РЅР° СЂР°РІРЅРѕРµ РєРѕР»РёС‡РµСЃС‚РІРѕ С‡Р°СЃС‚РµР№
 		          chunkSize = N / size,
 		          chunkStart = chunkSize * rank;
 	double* phiCurrent = (double*)malloc(N * N * (chunkSize + 2) * sizeof(double)),
-		  * phiNext    = (double*)malloc(N * N * (chunkSize + 2) * sizeof(double)),//+2, т.к от других процессов будут получаться пограничные значения
+		  * phiNext    = (double*)malloc(N * N * (chunkSize + 2) * sizeof(double)),//+2, С‚.Рє РѕС‚ РґСЂСѓРіРёС… РїСЂРѕС†РµСЃСЃРѕРІ Р±СѓРґСѓС‚ РїРѕР»СѓС‡Р°С‚СЊСЃСЏ РїРѕРіСЂР°РЅРёС‡РЅС‹Рµ Р·РЅР°С‡РµРЅРёСЏ
 		  * result;
 	result = (double*)malloc(N * N * N * sizeof(double));
 	double Hx = Dx / (N - 1),
@@ -53,7 +53,7 @@ int main(int argc, char** argv)
 
 	start = clock();
 
-	//Заполнение значениями искомой функции на границе области и начальным приближением во внутренней части
+	//Р—Р°РїРѕР»РЅРµРЅРёРµ Р·РЅР°С‡РµРЅРёСЏРјРё РёСЃРєРѕРјРѕР№ С„СѓРЅРєС†РёРё РЅР° РіСЂР°РЅРёС†Рµ РѕР±Р»Р°СЃС‚Рё Рё РЅР°С‡Р°Р»СЊРЅС‹Рј РїСЂРёР±Р»РёР¶РµРЅРёРµРј РІРѕ РІРЅСѓС‚СЂРµРЅРЅРµР№ С‡Р°СЃС‚Рё
 	for (long long int i = 0; i < chunkSize + 2; i++) {
 		z = z0 + (chunkStart - 1 + i) * Hz;
 		for (long long int j = 0; j < N; j++) {
@@ -70,46 +70,46 @@ int main(int argc, char** argv)
 		}
 	}
 
-	//Пересчитываем значения
+	//РџРµСЂРµСЃС‡РёС‚С‹РІР°РµРј Р·РЅР°С‡РµРЅРёСЏ
 	do {
 		localMaxDifference = DBL_MIN;
 
-		//Даём нижний слой решётки и принимаем верхний
+		//Р”Р°С‘Рј РЅРёР¶РЅРёР№ СЃР»РѕР№ СЂРµС€С‘С‚РєРё Рё РїСЂРёРЅРёРјР°РµРј РІРµСЂС…РЅРёР№
 		if (rank != 0) {
 			MPI_Isend(phiCurrent + N * N, N * N, MPI_DOUBLE, rank - 1, 0, MPI_COMM_WORLD, &req[0]);
 			MPI_Irecv(phiCurrent        , N * N, MPI_DOUBLE, rank - 1, 0, MPI_COMM_WORLD, &req[1]);
 		}
 
-		//Даём верхний слой решётки и принимаем нижний
+		//Р”Р°С‘Рј РІРµСЂС…РЅРёР№ СЃР»РѕР№ СЂРµС€С‘С‚РєРё Рё РїСЂРёРЅРёРјР°РµРј РЅРёР¶РЅРёР№
 		if (rank != size - 1) {
 			MPI_Isend(phiCurrent + N * N * chunkSize      , N * N, MPI_DOUBLE, rank + 1, 0, MPI_COMM_WORLD, &req[2]);
 			MPI_Irecv(phiCurrent + N * N * (chunkSize + 1), N * N, MPI_DOUBLE, rank + 1, 0, MPI_COMM_WORLD, &req[3]);
 		}
 
-		//Вычисляем очередное приближение в середине "куска" решётки путём проходки по слоям этого самого "куска" 
+		//Р’С‹С‡РёСЃР»СЏРµРј РѕС‡РµСЂРµРґРЅРѕРµ РїСЂРёР±Р»РёР¶РµРЅРёРµ РІ СЃРµСЂРµРґРёРЅРµ "РєСѓСЃРєР°" СЂРµС€С‘С‚РєРё РїСѓС‚С‘Рј РїСЂРѕС…РѕРґРєРё РїРѕ СЃР»РѕСЏРј СЌС‚РѕРіРѕ СЃР°РјРѕРіРѕ "РєСѓСЃРєР°" 
 		for (long long int i = 2; i < chunkSize; i++) {
 			difference = nextStep(phiCurrent, phiNext, i, chunkStart, Hx, Hy, Hz, N);
 			localMaxDifference = MAX(difference, localMaxDifference);
 		}
 
-		//Дожидаемся окончания обмена пограничными слоями
+		//Р”РѕР¶РёРґР°РµРјСЃСЏ РѕРєРѕРЅС‡Р°РЅРёСЏ РѕР±РјРµРЅР° РїРѕРіСЂР°РЅРёС‡РЅС‹РјРё СЃР»РѕСЏРјРё
 		if (rank != 0)        MPI_Waitall(2, req    , MPI_STATUSES_IGNORE);
 		if (rank != size - 1) MPI_Waitall(2, req + 2, MPI_STATUSES_IGNORE);
 
-		//Вычисляем приближение в нижнем слое куска
+		//Р’С‹С‡РёСЃР»СЏРµРј РїСЂРёР±Р»РёР¶РµРЅРёРµ РІ РЅРёР¶РЅРµРј СЃР»РѕРµ РєСѓСЃРєР°
 		difference = nextStep(phiCurrent, phiNext, 1, chunkStart, Hx, Hy, Hz, N);
 		localMaxDifference = MAX(difference, localMaxDifference);
 
-		//Вычисляем приближение в вехнем слое куска
+		//Р’С‹С‡РёСЃР»СЏРµРј РїСЂРёР±Р»РёР¶РµРЅРёРµ РІ РІРµС…РЅРµРј СЃР»РѕРµ РєСѓСЃРєР°
 		difference = nextStep(phiCurrent, phiNext, chunkSize, chunkStart, Hx, Hy, Hz, N);
 		localMaxDifference = MAX(difference, localMaxDifference);
 
-		//Находим наименьшую разницу среди всех узлов
+		//РќР°С…РѕРґРёРј РЅР°РёРјРµРЅСЊС€СѓСЋ СЂР°Р·РЅРёС†Сѓ СЃСЂРµРґРё РІСЃРµС… СѓР·Р»РѕРІ
 		MPI_Allreduce(&localMaxDifference, &globalMaxDifference, 1, MPI_DOUBLE, MPI_MAX, MPI_COMM_WORLD);
 	} while (globalMaxDifference > E);
 
 
-	//Собираем результаты вычислений каждого куска
+	//РЎРѕР±РёСЂР°РµРј СЂРµР·СѓР»СЊС‚Р°С‚С‹ РІС‹С‡РёСЃР»РµРЅРёР№ РєР°Р¶РґРѕРіРѕ РєСѓСЃРєР°
 	MPI_Gather(phiCurrent + N * N, chunkSize * N * N, MPI_DOUBLE, result, chunkSize * N * N, MPI_DOUBLE, 0, MPI_COMM_WORLD);
 	
 
